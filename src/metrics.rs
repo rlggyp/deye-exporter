@@ -1,4 +1,4 @@
-use crate::client::{EnergyFlow, ProductionAndConsumption, WeatherItem};
+use crate::client::{EnergyFlow, ProductionAndConsumption, Station, WeatherItem};
 
 pub struct GaugeVec {
     name: String,
@@ -60,6 +60,7 @@ impl DeyeMetrics {
         energy_flow: &EnergyFlow,
         weather: &WeatherItem,
         pnc: &ProductionAndConsumption,
+        station: &Station,
     ) -> Self {
         let metrics: Vec<GaugeVec> = vec![
             GaugeVec::new("battery_soc_ratio", "Battery state of charge as a ratio (0.0 to 1.0)").set(&energy_flow.battery_soc_ratio.to_string()),
@@ -86,6 +87,9 @@ impl DeyeMetrics {
 
             GaugeVec::new("monthly_battery_charge", "Total energy used to charge the battery this month in Watts").set(&pnc.monthly_battery_charge.to_string()),
             GaugeVec::new("monthly_battery_charge_ratio", "Proportion of solar generation diverted to battery charging (0.0 to 1.0)").set(&pnc.monthly_battery_charge_ratio.to_string()),
+
+            GaugeVec::new("network_status", "Network connectivity status (0: NORMAL, 1: PARTIAL_OFFLINE, 2: ALL_OFFLINE, 3: NO_DEVICE, 4: UNKNOWN)").set(&energy_flow.network_status),
+            GaugeVec::new("installed_capacity", "Total rated peak power capacity of the PV installation in kWp").set(&station.installed_capacity),
         ];
 
         Self { metrics }

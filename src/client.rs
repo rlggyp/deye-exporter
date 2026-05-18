@@ -19,7 +19,7 @@ impl Client {
         let auth_vlaue = match reqwest::header::HeaderValue::from_str(&auth_value) {
             Ok(v) => v,
             Err(e) => {
-                eprintln!("{e}");
+                log::error!("{e}");
                 let e = format!("{e}");
                 return Err(e.into());
             },
@@ -99,7 +99,7 @@ impl Client {
         let mut url = reqwest::Url::from_str(url)?;
         url.set_query(Some(&queries.join("&")));
 
-        println!("url : {}", url.as_str());
+        log::debug!("url : {}", url.as_str());
 
         let mut data = self.http_client.get(url) 
             .send()
@@ -119,19 +119,41 @@ impl Client {
 
         Ok(data)
     }
+
+    pub async fn get_station(&self, station_id: &str) -> Result<Station, Error> {
+        let url = &format!("https://www.deyecloud.com/maintain-s/station/{station_id}");
+
+        log::debug!("url : {}", url.as_str());
+
+        let data = self.http_client.get(url) 
+            .send()
+            .await
+            .map_err(|e| {
+                log::error!("{e}");
+                e
+            })?
+            .json::<Station>()
+            .await
+            .map_err(|e| {
+                log::error!("{e}");
+                e
+            })?;
+
+        Ok(data)
+    }
 }
 
-// fn string_or_number<'de, D>(deserializer: D) -> Result<String, D::Error>
-// where
-//     D: Deserializer<'de>,
-// {
-//     let v = Value::deserialize(deserializer)?;
-//     match v {
-//         Value::String(s) => Ok(s),
-//         Value::Number(n) => Ok(n.to_string()),
-//         _ => Err(serde::de::Error::custom("expected string or number")),
-//     }
-// }
+fn string_or_number<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let v = Value::deserialize(deserializer)?;
+    match v {
+        Value::String(s) => Ok(s),
+        Value::Number(n) => Ok(n.to_string()),
+        _ => Err(serde::de::Error::custom("expected string or number")),
+    }
+}
 
 fn f32_from_string_or_number<'de, D>(deserializer: D) -> Result<f32, D::Error>
 where
@@ -167,12 +189,23 @@ pub struct EnergyFlow {
 
     #[serde(rename = "generationValue", deserialize_with = "f32_from_string_or_number")]
     pub solar_generation_daily: f32,
+
+    #[serde(rename = "networkStatus", deserialize_with = "string_or_number")]
+    pub network_status: String,
 }
 
 impl EnergyFlow {
     pub fn normalize(&mut self) {
         self.battery_soc_ratio = self.battery_soc_ratio / 100.0;
         self.solar_generation_daily = self.solar_generation_daily * 1000.0;
+
+        self.network_status = match self.network_status.as_str() {
+            "NORMAL" => 0.to_string(),
+            "PARTIAL_OFFLINE" => 1.to_string(),
+            "ALL_OFFLINE" => 2.to_string(),
+            "NO_DEVICE" => 3.to_string(),
+            _ => 4.to_string(),
+        };
     }
 }
 
@@ -189,6 +222,12 @@ pub struct WeatherItem {
 
     #[serde(deserialize_with = "f32_from_string_or_number")]
     pub humidity: f32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Station {
+    #[serde(rename = "installedCapacity", deserialize_with = "string_or_number")]
+    pub installed_capacity: String,
 }
 
 #[derive(Debug, serde::Deserialize)]

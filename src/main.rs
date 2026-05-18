@@ -80,9 +80,14 @@ async fn deye_handler(
         Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response()
     };
 
+    let station = match state.client.get_station(target).await {
+        Ok(d) => d,
+        Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response()
+    };
+
     log::debug!("{:#?}\n{:#?}\n{:#?}", energy_flow, weather, production_and_consumption);
 
-    let metrics = DeyeMetrics::new(&energy_flow, &weather, &production_and_consumption).export_metrics();
+    let metrics = DeyeMetrics::new(&energy_flow, &weather, &production_and_consumption, &station).export_metrics();
 
     (StatusCode::OK, metrics).into_response()
 }
